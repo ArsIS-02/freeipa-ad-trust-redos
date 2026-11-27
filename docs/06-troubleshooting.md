@@ -87,7 +87,7 @@ systemctl restart winbind
 systemctl status smb winbind --no-pager
 ```
 
-Если обе службы работают и `wbinfo -t` успешен, переходи сразу к [проверке результата](#5-проверь-результат). Если в журнале осталась ошибка `dsdb_trust_forest_info_to_lsa ... NT_STATUS_INVALID_PARAMETER`, проверь версию Forest Trust Info ниже.
+Если обе службы работают и `wbinfo -t` успешен, переходи сразу к шагу 5 «Проверь результат». Если в журнале осталась ошибка `dsdb_trust_forest_info_to_lsa ... NT_STATUS_INVALID_PARAMETER`, проверь версию Forest Trust Info ниже.
 
 Соответствующее исправление upstream: [FreeIPA, commit f274df651ff8c352527c78f837cdff02e8eaa8f6 — Trust: fix tdo with WITH_FOREST](https://github.com/freeipa/freeipa/commit/f274df651ff8c352527c78f837cdff02e8eaa8f6).
 
