@@ -1,0 +1,12 @@
+[Unit]
+Description=FreeIPA AD trust and Winbind health check
+After=network-online.target smb.service winbind.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/freeipa_trust_monitor.py --json
+Nice=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true

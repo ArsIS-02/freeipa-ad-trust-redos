@@ -144,6 +144,8 @@ ATT&CK (T1484.002, Domain Trust Modification) описаны в репозито
 - [глава про Windows: аудит DC и алерты Active Directory](https://github.com/ArsIS-02/Graylog_streams-alerts/blob/main/docs/03-windows.md#контроллер-домена-аудит-и-16-алертов-волна-2);
 - [каталог всех детектов](https://github.com/ArsIS-02/Graylog_streams-alerts/blob/main/docs/14-detections.md).
 
+Дополнительно heartbeat `tools/freeipa_trust_monitor.py` каждые 5 минут проверяет SMB/Winbind, секрет доверия и доступность доменов. Ошибки Samba 4.23 и сбой проверки создают алерт **FREEIPA - Сбой Winbind или доверия AD**; установка и безопасный synthetic-тест описаны в [главе 7.6](docs/07-monitoring.md#76-активная-проверка-winbind-и-доверия).
+
 Как включить аудит и настроить сбор событий, читай в [главе 7](docs/07-monitoring.md).
 
 ## 📄 Лицензия

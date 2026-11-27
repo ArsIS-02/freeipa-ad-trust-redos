@@ -99,3 +99,58 @@ FreeIPA пишет вызовы API в `/var/log/httpd/error_log`, и в лог�
 Реальную проверку дают сами операции: создание, удаление или пересоздание доверия (см.
 [главу 4.3](04-create-trust.md)). Проверка запроса без операции: выполни его в поиске Graylog за последние
 часы. Он должен вернуть события 4706, 4707 и 4716 после того, как winlogbeat начал их отправлять.
+
+## 7.6. Активная проверка Winbind и доверия
+
+Описанные выше правила реагируют на изменение конфигурации, но не показывают, продолжает ли уже созданное доверие работать. Для этого в `tools/` добавлен heartbeat `freeipa_trust_monitor.py` и systemd-unit с таймером.
+
+Каждые 5 минут проверка выполняет только read-only команды:
+
+- `systemctl is-active smb` и `systemctl is-active winbind`;
+- `wbinfo -t` — проверка секрета доверия;
+- `wbinfo --online-status` — состояние всех доверенных доменов, кроме `BUILTIN` и собственного домена IPA;
+- поиск `WITHIN_FOREST` и `dsdb_trust_forest_info_to_lsa / NT_STATUS_INVALID_PARAMETER` в журнале SMB/Winbind за последние 6 минут.
+
+Пароль, Kerberos-билет и вызовы IPA API не нужны. Скрипт не меняет службы, DNS, LDAP и конфигурацию доверия.
+
+### Установка
+
+Предусловие: rsyslog уже отправляет сообщения с тегами `freeipa_*` в Graylog, как описано в главе 7.3. На IPA-сервере из корня репозитория:
+
+```bash
+sudo tools/install_freeipa_trust_monitor.sh
+sudo /usr/local/libexec/freeipa_trust_monitor.py --json --no-syslog
+systemctl status freeipa-trust-monitor.timer --no-pager
+```
+
+Установщик копирует скрипт в `/usr/local/libexec/`, units в `/etc/systemd/system/`, включает `freeipa-trust-monitor.timer` и сразу запускает первую проверку.
+
+Нормальное сообщение выглядит так:
+
+```text
+event=freeipa_trust_health trust_status=OK current_status=OK test=false smb=active winbind=active trust_secret=ok trusted_domains=AD signatures=none failures=none
+```
+
+Сообщения попадают в поток FreeIPA с `application_name=freeipa_trust_monitor`. Нормальный heartbeat остаётся доступен для диагностики доставки логов, но алерт не создаёт.
+
+### Алерт Graylog
+
+В репозитории детектов добавлено определение **FREEIPA - Сбой Winbind или доверия AD** в `graylog/freeipa-event-definitions.json`:
+
+```text
+application_name:freeipa_trust_monitor AND message:"trust_status=ERROR"
+```
+
+Приоритет высокий, поиск за последние 5 минут выполняется каждые 5 минут, повторное уведомление — не чаще одного раза в час. Используются существующие уведомления FreeIPA. В описании правила есть ссылка на [главу 6](06-troubleshooting.md) с порядком восстановления.
+
+`trust_status=ERROR` появляется при текущем сбое проверки **или** при обнаружении известной ошибки Samba в свежем журнале. Поле `current_status=OK` при таком сигнатурном алерте означает, что непосредственные проверки уже восстановились, но ошибка только что была в журнале и её стоит разобрать.
+
+### Безопасная проверка аварийного сценария
+
+Не останавливай Winbind и не повреждай доверие ради теста. Команда ниже отправляет synthetic ERROR с `test=true` и `failures=synthetic_test`:
+
+```bash
+sudo /usr/local/libexec/freeipa_trust_monitor.py --self-test --json
+```
+
+Это создаёт настоящий алерт и уведомление. После проверки пометь его в IRIS как тестовый и закрой. Повторная обычная проверка продолжит отправлять `trust_status=OK`; она не отменяет уже созданное событие автоматически.
